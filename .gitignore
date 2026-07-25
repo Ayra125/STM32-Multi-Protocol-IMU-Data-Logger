@@ -9,7 +9,6 @@ build/
 
 # IDE / tool project files
 .vscode/
-*.ioc
 *.uvprojx
 *.ewp
 
