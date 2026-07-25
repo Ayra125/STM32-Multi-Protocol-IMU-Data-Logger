@@ -14,6 +14,8 @@
 #define W25Q128_MFR_ID 0xEF
 #define SPI1_CS_Pin GPIO_PIN_4
 #define SPI1_CS_GPIO_Port GPIOA
+#define W25Q128_MEM_TYPE_ID 0x40
+#define W25Q128_CAPACITY_ID 0x18
 
 HAL_StatusTypeDef W25Q128_Init(SPI_HandleTypeDef *hspi);
 
