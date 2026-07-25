@@ -4,6 +4,7 @@ TOOLCHAIN = arm-none-eabi-
 CC      = $(TOOLCHAIN)gcc
 OBJCOPY = $(TOOLCHAIN)objcopy
 SIZE    = $(TOOLCHAIN)size
+HOST_CC ?= cc
 
 BUILD_DIR = build
 
@@ -62,7 +63,7 @@ OBJS  = $(addprefix $(BUILD_DIR)/, $(C_SRCS:.c=.o))
 OBJS += $(addprefix $(BUILD_DIR)/, $(ASM_SRCS:.s=.o))
 DEPS  = $(OBJS:.o=.d)
 
-.PHONY: all clean flash
+.PHONY: all clean flash  test
 
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).bin
 	$(SIZE) $<
@@ -88,4 +89,9 @@ flash: $(BUILD_DIR)/$(TARGET).bin
 	openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
 		-c "program $< verify reset exit 0x08000000"
 
+
 -include $(DEPS)
+test:
+	@mkdir -p $(BUILD_DIR)/tests
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -Itests/include -IPeripherals/spi tests/test_w25q128.c Peripherals/spi/w25q128.c -o $(BUILD_DIR)/tests/test_w25q128
+	./$(BUILD_DIR)/tests/test_w25q128
