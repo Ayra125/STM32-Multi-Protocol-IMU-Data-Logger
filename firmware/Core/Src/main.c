@@ -70,7 +70,42 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static const char *HAL_StatusToString(HAL_StatusTypeDef status)
+{
+    switch (status)
+    {
+        case HAL_OK:
+            return "HAL_OK";
 
+        case HAL_ERROR:
+            return "HAL_ERROR";
+
+        case HAL_BUSY:
+            return "HAL_BUSY";
+
+        case HAL_TIMEOUT:
+            return "HAL_TIMEOUT";
+
+        default:
+            return "HAL_UNKNOWN";
+    }
+}
+static void UART_ReportStatus(const char *operation,
+                              HAL_StatusTypeDef status)
+{
+    char message[96];
+
+    snprintf(message,
+             sizeof(message),
+             "%s: %s\r\n",
+             operation,
+             HAL_StatusToString(status));
+
+    HAL_UART_Transmit(&huart2,
+                      (uint8_t *)message,
+                      (uint16_t)strlen(message),
+                      100);
+}
 /* USER CODE END 0 */
 
 /**
@@ -107,26 +142,30 @@ int main(void)
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
 uint8_t init_ok = 1;
-if (MPU6050_Init(&hi2c1) != HAL_OK)
+HAL_StatusTypeDef mpu_init_status = MPU6050_Init(&hi2c1);
+if (mpu_init_status != HAL_OK)
 {
-    HAL_UART_Transmit(&huart2, (uint8_t*)"MPU6050 Init Failed\r\n", strlen("MPU6050 Init Failed\r\n"), 100);
+    UART_ReportStatus("MPU6050 Init", mpu_init_status);
     init_ok = 0;
 }
-if (W25Q128_Init(&hspi1) != HAL_OK)
+HAL_StatusTypeDef w25q128_init_status = W25Q128_Init(&hspi1);
+if (w25q128_init_status != HAL_OK)
 {
-    HAL_UART_Transmit(&huart2, (uint8_t*)"W25Q128 Init Failed\r\n", strlen("W25Q128 Init Failed\r\n"), 100);
+    UART_ReportStatus("W25Q128 Init", w25q128_init_status);
     init_ok = 0;
 }
-if (SSD1306_Init(&hi2c1) != HAL_OK)
+HAL_StatusTypeDef ssd1306_init_status = SSD1306_Init(&hi2c1);
+if (ssd1306_init_status != HAL_OK)
 {
-    HAL_UART_Transmit(&huart2, (uint8_t*)"SSD1306 Init Failed\r\n", strlen("SSD1306 Init Failed\r\n"), 100);
+    UART_ReportStatus("SSD1306 Init", ssd1306_init_status);
     init_ok = 0;
 }
-if(W25Q128_EraseSector(&hspi1,0x000000) != HAL_OK){
-
-    HAL_UART_Transmit(&huart2, (uint8_t*)"EraseSector failed\r\n", strlen("EraseSector failed\r\n"), 100);
-    init_ok=0;
-  }
+HAL_StatusTypeDef initial_erase_status = W25Q128_EraseSector(&hspi1, 0x000000);
+if (initial_erase_status != HAL_OK)
+{
+    UART_ReportStatus("Initial Flash Erase", initial_erase_status);
+    init_ok = 0;
+}
 if (init_ok)
 {
     HAL_UART_Transmit(&huart2, (uint8_t*)"All peripherals initialized\r\n", strlen("All peripherals initialized\r\n"), 100);
@@ -143,7 +182,7 @@ if (init_ok)
   {
     if(nextWriteLog>=4096){
       HAL_StatusTypeDef EraseSectorA = W25Q128_EraseSector(&hspi1, 0x000000);
-      if(EraseSectorA != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"EraseSectorA failed\r\n", strlen("EraseSectorA failed\r\n"), 100);
+      if(EraseSectorA != HAL_OK) UART_ReportStatus("Flash Erase", EraseSectorA);
       if(EraseSectorA == HAL_OK)nextWriteLog = 0;
     }
     HAL_StatusTypeDef accelStatus = MPU6050_ReadAccel(&hi2c1, &x, &y, &z);
@@ -156,8 +195,8 @@ if (accelStatus == HAL_OK && clear == HAL_OK) {
     if(SetCursorA == HAL_OK && WriteStringA == HAL_OK){
       HAL_UART_Transmit(&huart2,(uint8_t*)bufferA,strlen(bufferA),100);
     }
-  if(SetCursorA != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"SetCursorA failed\r\n", strlen("SetCursorA failed\r\n"), 100);
-  if(WriteStringA != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"WriteStringA failed\r\n", strlen("WriteStringA failed\r\n"), 100);
+  if(SetCursorA != HAL_OK) UART_ReportStatus("OLED Accel Set Cursor", SetCursorA);
+  if(WriteStringA != HAL_OK) UART_ReportStatus("OLED Accel Write", WriteStringA);
 } 
 if (gyroStatus == HAL_OK && clear == HAL_OK) {
     snprintf(bufferG,sizeof(bufferG),"MPU6050 Read Gyro: Gx:%d Gy:%d, Gz:%d",gx,gy,gz);
@@ -166,12 +205,12 @@ if (gyroStatus == HAL_OK && clear == HAL_OK) {
      if(SetCursorG == HAL_OK && WriteStringG == HAL_OK){
       HAL_UART_Transmit(&huart2,(uint8_t*)bufferG,strlen(bufferG),100);
      }
-  if(SetCursorG != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"SetCursorG failed\r\n", strlen("SetCursorG failed\r\n"), 100);
-  if(WriteStringG != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"WriteStringG failed\r\n", strlen("WriteStringG failed\r\n"), 100);
-} 
-  if(accelStatus != HAL_OK)HAL_UART_Transmit(&huart2, (uint8_t*)"ReadAccel fail\r\n", strlen("ReadAccel fail\r\n"), 100);
-  if(gyroStatus != HAL_OK)HAL_UART_Transmit(&huart2, (uint8_t*)"ReadGyro fail\r\n", strlen("ReadGyro fail\r\n"), 100);
-  if (clear != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"Clear failed\r\n", strlen("Clear failed\r\n"), 100);
+  if(SetCursorG != HAL_OK) UART_ReportStatus("OLED Gyro Set Cursor", SetCursorG);
+  if(WriteStringG != HAL_OK) UART_ReportStatus("OLED Gyro Write", WriteStringG);
+}
+  if(accelStatus != HAL_OK) UART_ReportStatus("MPU6050 Read Accel", accelStatus);
+  if(gyroStatus != HAL_OK) UART_ReportStatus("MPU6050 Read Gyro", gyroStatus);
+  if (clear != HAL_OK) UART_ReportStatus("OLED Clear", clear);
    if(accelStatus == HAL_OK && gyroStatus == HAL_OK){
     int16_t record[6];
     record[0]=x;
@@ -181,7 +220,7 @@ if (gyroStatus == HAL_OK && clear == HAL_OK) {
     record[4]=gy;
     record[5]=gz;
      HAL_StatusTypeDef W25Q128_WriteS =  W25Q128_Write(&hspi1,nextWriteLog,(uint8_t*)record,12);
-    if(W25Q128_WriteS != HAL_OK) HAL_UART_Transmit(&huart2, (uint8_t*)"W25Q128_Write fail\r\n", strlen("W25Q128_Write fail\r\n"), 100);
+    if(W25Q128_WriteS != HAL_OK) UART_ReportStatus("W25Q128 Write", W25Q128_WriteS);
     else if(W25Q128_WriteS == HAL_OK) nextWriteLog += 16;
    } 
    HAL_Delay(100);
