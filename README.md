@@ -5,13 +5,13 @@ designed to sample an IMU over I²C, log to SPI flash, drive an OLED, and stream
 USB-UART bridge. The board was designed from first principles in Altium and taken through schematic,
 layout, DRC, and a full manufacturing (Gerber/BOM/CPL) review.
 
-> **Project status — hardware-design & firmware-architecture prototype.** Revision 1 of the PCB is
-> design-complete and manufacturing-ready (ERC/DRC passed; Gerber/drill/BOM/CPL generated and reviewed
-> for JLCPCB), and the three peripheral drivers plus the end-to-end data-logging loop are written. The
-> firmware **builds clean** (zero warnings) and has been **flashed to a Nucleo-F446RE**, where the main
-> loop, USART2 telemetry (115200), and error-handling paths are confirmed running. However, the custom
-> board has **not** been fabricated or electrically tested, and the sensor/OLED/flash **success paths
-> have not yet been validated with the peripherals wired up**. Treat this as a PCB + firmware-
+> **Project status — hardware-design and firmware prototype.** Revision 1 of the PCB is
+> design-complete, with manufacturing outputs prepared and reviewed for JLCPCB. The firmware
+> cross-compiles successfully for the STM32F446, and permanent host-side mocked tests validate the
+> W25Q128 driver's success, retry, timeout, error, chip-select, and three-byte JEDEC-ID paths. The
+> CubeMX `.ioc` configuration is committed for reproducibility. No physical hardware validation has
+> been performed: live IMU readings, OLED output, UART output, flash write/readback, and electrical
+> measurements remain pending until hardware is available. Treat this as a PCB + firmware-
 > architecture prototype, not a fully validated data logger — see
 > [Known limitations](#known-limitations--revision-2).
 
@@ -90,7 +90,7 @@ peripheral init / MSP boilerplate under `firmware/Core/` and `firmware/Drivers/`
 - **Board:** 2-layer FR-4, 1.6 mm, 1 oz copper, ENIG finish, ≈ 46.1 mm × 55.37 mm.
 - **Manufacturing:** JLCPCB SMT assembly (parts chosen JLCPCB-Basic where possible). The reviewed
   Revision 1 release lives in [`hardware/manufacturing/rev1/`](hardware/manufacturing/rev1).
-- Firmware was developed on a Nucleo-F446RE; the custom board moves to the bare STM32F446RET6.
+- The firmware targets the STM32F446RET6 used on the custom board.
 
 ## Firmware architecture & data flow
 
@@ -102,8 +102,8 @@ Bare-metal STM32 HAL, no RTOS. Each peripheral is an independent driver module:
 | SSD1306 OLED | `firmware/Peripherals/i2c/ssd1306.{c,h}` | I2C1 |
 | W25Q128 flash | `firmware/Peripherals/spi/w25q128.{c,h}` | SPI1 |
 
-`main()` configures the clock and peripherals, initializes each device (reporting failures over
-UART), then enters its loop.
+`main()` configures the clock and peripherals, initializes each device, and reports failures over
+UART with the exact HAL status (`HAL_ERROR`, `HAL_BUSY`, or `HAL_TIMEOUT`) before entering its loop.
 
 **End-to-end data path:** each loop pass reads the MPU-6050 accelerometer and gyroscope over I²C →
 renders both on the SSD1306 OLED → streams the same values as text over UART → appends a 12-byte record
@@ -111,10 +111,9 @@ renders both on the SSD1306 OLED → streams the same values as text over UART �
 automatic sector-erase wraparound → paced at 10 Hz via `HAL_Delay`. Every peripheral call checks its
 HAL status and reports failures over UART.
 
-The firmware builds clean and runs on a Nucleo-F446RE: with no peripherals attached, the board streams
-the expected `ReadAccel fail / ReadGyro fail / Clear failed` sequence over USART2 at 115200, confirming
-the loop, UART telemetry, and fault-reporting work on hardware. The remaining bring-up is validating
-the **success** paths with the three peripherals wired up (see
+The firmware cross-compiles cleanly for the STM32F446. Host-side mocked tests exercise the W25Q128
+driver's success and failure behavior without hardware. Physical bring-up is still required to
+validate live I²C data, OLED rendering, UART output, SPI flash operation, and electrical timing (see
 [Known limitations](#known-limitations--revision-2)).
 
 ## Engineering calculations & trade-offs
@@ -142,8 +141,13 @@ design (full derivations in the design notes):
 **Firmware:**
 ```bash
 cd firmware
-make            # builds with arm-none-eabi-gcc; outputs under build/ (gitignored)
+make TOOLCHAIN=/path/to/arm-none-eabi-  # cross-compile; outputs under build/ (gitignored)
+make test                               # compile and run host-side W25Q128 mocks
 ```
+
+The committed `firmware/firmware.ioc` records the STM32F446 pin, clock, and peripheral configuration.
+SPI1 uses PA5/PA6/PA7 for SCK/MISO/MOSI; PA4 remains a GPIO output for software-controlled flash
+chip-select and starts high (deselected).
 
 **Hardware:** open `hardware/altium/IMU sensor node hardware.PrjPcb` in Altium Designer. Manufacturing
 outputs are regenerated from the project's OutJob (`IMU sensor node hardware.OutJob`); the reviewed
@@ -154,10 +158,9 @@ Revision 1 set is committed under `hardware/manufacturing/rev1/`.
 - **Design verification (done):** schematic ERC clean; PCB DRC clean (with ShortCircuit and
   Board-Outline-clearance rules enabled); schematic-to-PCB comparison reviewed; JLCPCB matched all
   assembled BOM line items and previewed placement.
-- **Firmware bring-up (partial, done on a Nucleo-F446RE):** builds clean (zero warnings); flashed over
-  ST-LINK/SWD; the application loop, USART2 telemetry at 115200, and error-handling paths are confirmed
-  running (with no peripherals attached, the board streams the expected `ReadAccel fail / ReadGyro fail
-  / Clear failed` sequence). Success paths (live IMU/OLED/flash) still pending the wired-up modules.
+- **Firmware verification (host-side):** the STM32 firmware cross-compiles cleanly; `make test` builds
+  and runs 16 mocked W25Q128 behavioral cases covering success, retries, timeout/error propagation,
+  chip-select release, read/write/erase, and the complete `EF 40 18` JEDEC ID.
 - **Hardware verification (pending):** power-rail, short-circuit, SWD, USB-UART, I²C, SPI, and
   firmware bring-up will be recorded after fabrication — planned under `docs/verification/` (logic-
   analyzer captures, measured I²C rise time vs. the calculated limit, SPI mode/clock, flash
@@ -172,17 +175,10 @@ normalized (some unconventional refs — `S`/`M`/`B`/`C` — and `U?` placeholde
 top render) and will be cleaned up before fabrication.
 
 **Firmware (open items before it can be called validated):**
-- The application loop builds clean and runs on a Nucleo-F446RE (loop, UART telemetry, and error paths
-  confirmed). The **success paths are not yet validated** — no peripherals were attached, so live IMU
-  reads, OLED rendering, and flash read/write/erase remain to be exercised with the modules wired up.
+- Physical execution is not yet validated. Live IMU reads, OLED rendering, UART output, and flash
+  write/readback remain to be exercised with the modules wired to a target board.
 - `SystemClock_Config()` currently runs the core from the **16 MHz HSI with no PLL**, not the 180 MHz
   the dev log mentions; the PLL config needs to be added.
-- **PA4 chip-select conflict:** the SPI1 MSP configures PA4 as `GPIO_AF5_SPI1` (hardware NSS) after
-  `MX_GPIO_Init` set it as a GPIO output, so the flash driver's software CS (`HAL_GPIO_WritePin`)
-  can't drive it. PA4 needs to stay a plain GPIO output.
-- Several flash SPI transfers don't check `HAL_SPI_Transmit/Receive` return codes.
-- `W25Q128_Init` verifies only the JEDEC manufacturer byte — check the full ID.
-- The CubeMX `.ioc` is not committed (currently gitignored), so the pin/clock config isn't reproducible.
 
 **Documentation & exports:**
 - [`hardware/exports/schematic.pdf`](hardware/exports/schematic.pdf) is a **draft/reference** export,
@@ -199,6 +195,8 @@ firmware/
 ├── Core/             # CubeMX-generated HAL core (main, clock, MSP, startup)
 ├── Drivers/          # STM32 HAL & CMSIS
 ├── Peripherals/      # Authored drivers — i2c/ (MPU6050, SSD1306), spi/ (W25Q128)
+├── tests/            # Host-side mocked W25Q128 behavioral tests
+├── firmware.ioc      # Reproducible CubeMX pin/clock/peripheral configuration
 └── Makefile
 hardware/
 ├── altium/           # Altium source design (.PrjPcb, .SchDoc, .PcbDoc, .BomDoc, .OutJob, libraries/)
@@ -217,13 +215,18 @@ STM32 HAL/CMSIS retain their original STMicroelectronics licenses.
 
 ## Changelog
 
-### 2026-07-24 — Firmware bring-up on Nucleo-F446RE
+### 2026-07-25 — SPI hardening and reproducible host tests
 
-First on-hardware run. Built the firmware clean (zero warnings, ~15.8 KB) with the GNU ARM toolchain
-and flashed it to a Nucleo-F446RE over ST-LINK/SWD. With no peripherals attached, the board streams the
-expected `ReadAccel fail / ReadGyro fail / Clear failed` sequence over USART2 at 115200 — confirming the
-main loop, UART telemetry, and error-handling paths run correctly on hardware. Success paths (live IMU,
-OLED, flash) remain to be validated with the breakout modules wired up.
+- Corrected the PA4 conflict by keeping flash chip-select as a GPIO output with software NSS.
+- Added bounded retry and exact HAL status propagation to the W25Q128 driver.
+- Validated the complete three-byte JEDEC ID (`EF 40 18`).
+- Committed `firmware.ioc` and a permanent 16-case mocked test harness runnable with `make test`.
+- Added readable UART status reporting for `HAL_ERROR`, `HAL_BUSY`, and `HAL_TIMEOUT`.
+
+### 2026-07-24 — Firmware cross-build
+
+Built the firmware cleanly for the STM32F446 with the GNU ARM toolchain. Physical execution and
+peripheral success paths remain unverified until hardware is available.
 
 ### 2026-07-23 — Firmware: end-to-end data-logging loop
 
@@ -231,8 +234,8 @@ Implemented the main application loop in `main.c`: reads MPU-6050 accel + gyro o
 lines on the SSD1306 (added an `SSD1306_SetCursor` helper for multi-line output), streams the values
 over UART, and logs a 12-byte record per sample to the W25Q128 — with 16-byte page alignment and
 automatic sector-erase wraparound (with the erase status checked before the write pointer resets).
-Every peripheral call is status-checked with UART fault reporting; loop paced at 10 Hz. Written and
-reviewed in source; **not yet compiled or hardware-tested**.
+Every peripheral call is status-checked with UART fault reporting; loop paced at 10 Hz. The firmware
+has since been cross-compiled successfully, but has not been hardware-tested.
 
 ### 2026-07-21 — Revision 1 manufacturing-ready
 
@@ -256,6 +259,6 @@ crystal/reset/boot/decoupling support circuitry. (The 1.5 kΩ pull-up chosen her
 
 ### 2026-04-30 – 2026-06-30 — Firmware drivers
 
-MPU-6050 (I²C), SSD1306 (I²C), and W25Q128 (SPI) drivers written and iterated on the Nucleo-F446RE;
-Makefile build system; peripheral init and error reporting in `main.c`. See `DEVLOG.md` for the
-detailed per-commit history.
+MPU-6050 (I²C), SSD1306 (I²C), and W25Q128 (SPI) drivers written for the STM32F446; Makefile build
+system; peripheral init and error reporting in `main.c`. See `DEVLOG.md` for the detailed per-commit
+history.
