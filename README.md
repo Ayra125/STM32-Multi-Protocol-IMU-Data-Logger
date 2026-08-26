@@ -17,15 +17,21 @@ The point of the project is to demonstrate the electrical-level work a breakout 
 component selection, bus loading, pull-up sizing, decoupling, power, PCB layout, and design-rule
 verification — not just firmware running on a dev board.
 
+## Highlights
+
+- Designed a custom two-layer STM32F446 board in Altium and prepared a reviewed Gerber, drill, BOM,
+  and component-placement manufacturing release.
+- Implemented datasheet-derived MPU-6050, SSD1306, and W25Q128 device drivers in C using STM32 HAL,
+  then integrated sensor acquisition, display output, flash logging, and UART telemetry.
+- Hardened the flash driver with complete JEDEC identification, exact HAL error propagation, safe
+  chip-select recovery, and 16 passing host-side behavioral and fault-injection tests.
+- Committed the CubeMX configuration and reproducible firmware/test build commands.
+
 ## Board preview
 
 ![Altium 3D render of the Revision 1 board, top side](hardware/exports/pcb-top.png)
 
 *Altium 3D render — top side, Revision 1.*
-
-<!-- TODO after Altium export: hardware/exports/pcb-bottom.png + a clean schematic-only PDF -->
-<!-- TODO after fabrication: assembled-board photo + a 20–40s demo GIF (IMU motion -> live OLED
-     values -> UART telemetry in a terminal -> logged samples read back from flash) -->
 
 ## System architecture
 
@@ -86,8 +92,9 @@ peripheral init / MSP boilerplate under `firmware/Core/` and `firmware/Drivers/`
 | Regulator | AMS1117-3.3 (SOT-223) | 5 V → 3.3 V |
 
 - **Board:** 2-layer FR-4, 1.6 mm, 1 oz copper, ENIG finish, ≈ 46.1 mm × 55.37 mm.
-- **Manufacturing:** JLCPCB SMT assembly (parts chosen JLCPCB-Basic where possible). The reviewed
-  Revision 1 release lives in [`hardware/manufacturing/rev1/`](hardware/manufacturing/rev1).
+- **Manufacturing target:** JLCPCB SMT assembly (parts chosen JLCPCB-Basic where possible). The
+  reviewed Revision 1 release lives in
+  [`hardware/manufacturing/rev1/`](hardware/manufacturing/rev1).
 - The firmware targets the STM32F446RET6 used on the custom board.
 
 ## Firmware architecture & data flow
@@ -110,8 +117,10 @@ automatic sector-erase wraparound → paced at 10 Hz via `HAL_Delay`. Every peri
 HAL status and reports failures over UART.
 
 The firmware cross-compiles cleanly for the STM32F446. Host-side mocked tests exercise the W25Q128
-driver's success and failure behavior without hardware. Physical bring-up is still required to
-validate live I²C data, OLED rendering, UART output, SPI flash operation, and electrical timing.
+driver's success and failure behavior without hardware. An earlier firmware revision was flashed to
+a Nucleo-F446RE and confirmed the main loop, USART2 telemetry, and error-reporting paths. The current
+revision still requires physical bring-up to validate live I²C data, OLED rendering, SPI flash
+operation, and electrical timing.
 
 ## Engineering calculations & trade-offs
 
@@ -164,9 +173,9 @@ Revision 1 set is committed under `hardware/manufacturing/rev1/`.
 | Full three-byte JEDEC verification | **Implemented** (`EF 40 18`) |
 | Mocked SPI behavioral/failure tests | **Passed** — 16 cases |
 | Readable UART HAL error reporting | **Implemented** |
-| Nucleo UART/error-path execution | **Not performed** — no hardware available |
-| Live IMU/OLED/UART/flash operation | **Pending hardware** |
-| Custom PCB fabrication and bring-up | **Pending funding** |
+| Nucleo main-loop/UART/error-path execution | **Confirmed on an earlier firmware revision** |
+| Current-revision IMU/OLED/flash operation | **Pending hardware** |
+| Custom PCB fabrication and bring-up | **Not yet performed** |
 
 The current firmware uses the internal **16 MHz HSI** clock, which is sufficient for the configured
 100 kHz I²C, 8 Mbit/s SPI, and 115200-baud UART interfaces.
