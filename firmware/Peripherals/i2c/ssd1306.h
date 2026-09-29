@@ -4,7 +4,7 @@
 #include "stm32f4xx_hal.h"
 
 // I2C address
-#define SSD1306_ADDR  0x3C
+#define SSD1306_ADDR  0x3D
 
 // Display ON/OFF
 #define SSD1306_DISP_OFF        0xAE

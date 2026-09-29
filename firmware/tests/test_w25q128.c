@@ -5,6 +5,7 @@
 #define SEQ_CAPACITY 32
 
 GPIO_TypeDef mock_gpioa;
+GPIO_TypeDef mock_gpiob;
 
 static HAL_StatusTypeDef tx_status[SEQ_CAPACITY];
 static HAL_StatusTypeDef rx_status[SEQ_CAPACITY];

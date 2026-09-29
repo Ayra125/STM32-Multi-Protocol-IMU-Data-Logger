@@ -5,13 +5,14 @@ designed to sample an IMU over I²C, log to SPI flash, drive an OLED, and stream
 USB-UART bridge. The board was designed from first principles in Altium and taken through schematic,
 layout, DRC, and a full manufacturing (Gerber/BOM/CPL) review.
 
-> **Project status — PCB design and software-tested firmware prototype.** The custom two-layer PCB
+> **Project status — PCB design reviewed; firmware verified on a Nucleo-F446RE.** The custom two-layer PCB
 > passed ERC/DRC review, and Gerber, drill, BOM, and placement outputs were generated and reviewed for
 > JLCPCB. The integrated firmware builds cleanly and implements MPU-6050 acquisition, SSD1306 output,
 > W25Q128 flash logging, and USART2 telemetry. The flash driver checks the complete three-byte JEDEC
 > ID, propagates HAL error statuses, safely releases chip-select on failures, and passes permanent
-> mocked fault-path tests. The CubeMX `.ioc` is committed for reproducibility. The custom PCB and live
-> peripheral success paths have not yet been physically validated.
+> mocked fault-path tests. The CubeMX `.ioc` is committed for reproducibility. On a Nucleo-F446RE with
+> breakout modules the MPU-6050, SSD1306 OLED, and W25Q128 flash have been verified live (see the
+> pin-map note below). The custom PCB has not yet been physically validated.
 
 The point of the project is to demonstrate the electrical-level work a breakout module hides —
 component selection, bus loading, pull-up sizing, decoupling, power, PCB layout, and design-rule
@@ -23,6 +24,10 @@ verification — not just firmware running on a dev board.
   and component-placement manufacturing release.
 - Implemented datasheet-derived MPU-6050, SSD1306, and W25Q128 device drivers in C using STM32 HAL,
   then integrated sensor acquisition, display output, flash logging, and UART telemetry.
+- Brought the firmware up on a Nucleo-F446RE with MPU-6050, SSD1306, and W25Q128 breakouts, using
+  SWD register reads, an I²C address scan, and raw JEDEC reads with MISO pull-up toggling to isolate
+  pin-map, address, wiring, and bus-lockup faults
+  ([bring-up write-up](docs/nucleo-bringup-troubleshooting.md)).
 - Hardened the flash driver with complete JEDEC identification, exact HAL error propagation, safe
   chip-select recovery, and 16 passing host-side behavioral and fault-injection tests.
 - Committed the CubeMX configuration and reproducible firmware/test build commands.
@@ -49,9 +54,9 @@ graph LR
     LDO -->|"3.3 V"| MCU
     USBC <-->|"USB D+/D-"| CH340C
     CH340C <-->|"USART2 (PA2/PA3)"| MCU
-    MCU <-->|"I2C1 (PB6/PB7)"| MPU
+    MCU <-->|"I2C1 (PCB: PB6/PB7, Nucleo build: PB8/PB9)"| MPU
     MCU <-->|"I2C1 (shared bus)"| OLED
-    MCU <-->|"SPI1 (PA4-PA7)"| FLASH
+    MCU <-->|"SPI1 (SCK/MISO/MOSI PA5-PA7; CS PA4 on PCB, PB6 on Nucleo build)"| FLASH
 ```
 
 - **I2C1** — the MCU reads the MPU-6050 IMU and drives the SSD1306 OLED: two devices sharing one bus
@@ -151,12 +156,33 @@ make       # cross-compile; outputs under build/ (gitignored)
 make test  # compile and run host-side W25Q128 mocks
 ```
 
+`make flash` programs the board over the on-board ST-Link. It uses OpenOCD if installed and otherwise
+falls back to STM32CubeProgrammer (`CUBE_PROG`, defaulting to the STM32CubeCLT install path).
+
 `make` expects `arm-none-eabi-gcc` on `PATH`. Alternatively, pass an installed toolchain prefix, for
 example `make TOOLCHAIN=/opt/ST/STM32CubeCLT_1.22.0/GNU-tools-for-STM32/bin/arm-none-eabi-`.
 
 The committed `firmware/firmware.ioc` records the STM32F446 pin, clock, and peripheral configuration.
-SPI1 uses PA5/PA6/PA7 for SCK/MISO/MOSI; PA4 remains a GPIO output for software-controlled flash
-chip-select and starts high (deselected).
+SPI1 uses PA5/PA6/PA7 for SCK/MISO/MOSI; flash chip-select is a GPIO output (software NSS) that
+starts high (deselected).
+
+**Pin map — the firmware follows the Nucleo silkscreen, not the PCB:**
+
+| Signal | Nucleo build (current firmware) | Custom PCB (Revision 1 schematic) |
+|---|---|---|
+| I2C1 SCL | PB8 (`SCL/D15`) | PB6 |
+| I2C1 SDA | PB9 (`SDA/D14`) | PB7 |
+| Flash CS | PB6 (`D10`) | PA4 |
+| SPI1 SCK / MISO / MOSI | PA5 / PA6 / PA7 (`D13` / `D12` / `D11`) | same |
+| USART2 TX / RX | PA2 / PA3 | same |
+
+The firmware currently targets the Nucleo, so it does **not** match the Revision 1 PCB routing. Bringing
+up the PCB requires either remapping I2C1/CS in `firmware/Core/Src/stm32f4xx_hal_msp.c` and
+`firmware/Peripherals/spi/w25q128.h` (and `firmware.ioc`), or a PCB respin. The OLED module on the
+Nucleo bench answers at I2C address `0x3D` (`SSD1306_ADDR`); other modules may use `0x3C`.
+
+Problems hit during bring-up and their fixes are written up in
+[`docs/nucleo-bringup-troubleshooting.md`](docs/nucleo-bringup-troubleshooting.md).
 
 **Hardware:** open `hardware/altium/IMU sensor node hardware.PrjPcb` in Altium Designer. Manufacturing
 outputs are regenerated from the project's OutJob (`IMU sensor node hardware.OutJob`); the reviewed
@@ -169,12 +195,13 @@ Revision 1 set is committed under `hardware/manufacturing/rev1/`.
 | PCB ERC/DRC and manufacturing review | **Passed** |
 | Firmware cross-build | **Passed**, zero warnings |
 | CubeMX configuration | **Committed and reproducible** |
-| PA4/software NSS configuration | **Fixed** |
+| Software-NSS flash chip-select | **Fixed** |
 | Full three-byte JEDEC verification | **Implemented** (`EF 40 18`) |
 | Mocked SPI behavioral/failure tests | **Passed** — 16 cases |
 | Readable UART HAL error reporting | **Implemented** |
 | Nucleo main-loop/UART/error-path execution | **Confirmed on an earlier firmware revision** |
-| Current-revision IMU/OLED/flash operation | **Pending hardware** |
+| Current-revision IMU/OLED/flash operation (Nucleo + breakouts) | **Verified live** — IMU readings, OLED display, flash erase/write/readback |
+| Full logging loop soak test and cold-start (USB power-cycle) check | **Not yet performed** |
 | Custom PCB fabrication and bring-up | **Not yet performed** |
 
 The current firmware uses the internal **16 MHz HSI** clock, which is sufficient for the configured

@@ -24,9 +24,12 @@ typedef enum {
 } GPIO_PinState;
 
 extern GPIO_TypeDef mock_gpioa;
+extern GPIO_TypeDef mock_gpiob;
 
 #define GPIOA (&mock_gpioa)
+#define GPIOB (&mock_gpiob)
 #define GPIO_PIN_4 ((uint16_t)0x0010)
+#define GPIO_PIN_6 ((uint16_t)0x0040)
 
 HAL_StatusTypeDef HAL_SPI_Transmit(
     SPI_HandleTypeDef *hspi,

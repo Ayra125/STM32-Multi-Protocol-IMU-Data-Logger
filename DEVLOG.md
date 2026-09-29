@@ -305,17 +305,41 @@ Live hardware validation remains pending.
 | Area | Status |
 |---|---|
 | Integrated application loop | Implemented; cross-build passed |
-| MPU6050 and SSD1306 drivers | Implemented; hardware validation pending |
-| W25Q128 driver | Implemented; 16 mocked tests passed |
-| USART2 telemetry/error reporting | Implemented; hardware validation pending |
+| MPU6050 and SSD1306 drivers | Implemented; verified live on Nucleo |
+| W25Q128 driver | Implemented; 16 mocked tests passed; erase/write/readback verified on Nucleo |
+| USART2 telemetry/error reporting | Implemented; verified live on Nucleo |
 | CubeMX configuration | Committed and reproducible |
 | PCB design/manufacturing review | Passed; fabrication pending |
+
+---
+
+## September 28, 2026 — Nucleo Bring-Up
+
+First live bring-up of the current firmware on a NUCLEO-F446RE with an MPU-6050 breakout, SSD1306
+OLED, and W25Q128 flash.
+
+- **Flashing:** `make flash` failed because it required OpenOCD, which was not installed. It now falls
+  back to STM32CubeProgrammer, and the on-board ST-Link connects and verifies correctly.
+- **Toolchain:** Homebrew's `arm-none-eabi-gcc` has no C library; the GNU toolchain bundled with
+  STM32CubeCLT builds the project correctly.
+- **Pin map:** the firmware assumed I2C on PB6/PB7 and flash CS on PA4. The Nucleo silkscreen puts the
+  I2C header on PB8/PB9 (`SCL/D15`, `SDA/D14`) and PB6 is `D10`. Moved I2C1 to PB8/PB9 and flash CS
+  to PB6; updated `firmware.ioc` to match. This diverges from the PCB routing (see README pin map).
+- **OLED address:** an I2C address scan found the OLED at `0x3D`, not `0x3C`; `SSD1306_ADDR` updated.
+- **SPI flash:** raw JEDEC reads returned `00` and then `FF` (floating MISO) until the flash wiring was
+  corrected; afterwards init, sector erase, page write, and readback matched over repeated runs.
+- **I2C bus:** an STM32F4 I2C peripheral can latch BUSY when a module is left holding SDA low after a
+  mid-transfer reset. It cleared once wiring settled; a startup bus-recovery routine has not been added.
+- **Result:** IMU readings, OLED output, and flash operation all worked on the Nucleo across repeated
+  resets. Not yet tested: USB power-cycle cold start and a long-run logging soak.
 
 ---
 
 ## Up Next
 
 - Fabricate and assemble the custom PCB when funding is available.
+- Decide whether to remap the firmware to the PCB pins (PB6/PB7, PA4) or respin the PCB before bring-up.
+- Consider adding an I2C bus-recovery routine at startup and a cold-start (USB power-cycle) test.
 - Verify power rails, shorts, SWD, and USB-UART before peripheral bring-up.
 - Capture live I²C and SPI transactions with a logic analyzer or oscilloscope.
 - Demonstrate IMU readings, OLED output, UART telemetry, and flash write/readback.

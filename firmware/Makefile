@@ -85,9 +85,16 @@ $(BUILD_DIR)/%.o: %.s
 clean:
 	rm -rf $(BUILD_DIR)
 
+CUBE_PROG ?= /opt/ST/STM32CubeCLT_1.22.0/STM32CubeProgrammer/bin/STM32_Programmer_CLI
+
+# Uses OpenOCD if installed, otherwise STM32CubeProgrammer (connect under reset).
 flash: $(BUILD_DIR)/$(TARGET).bin
-	openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
-		-c "program $< verify reset exit 0x08000000"
+	@if command -v openocd >/dev/null 2>&1; then \
+		openocd -f interface/stlink.cfg -f target/stm32f4x.cfg \
+			-c "program $< verify reset exit 0x08000000"; \
+	else \
+		$(CUBE_PROG) -c port=SWD mode=UR reset=HWrst -w $< 0x08000000 -v -rst; \
+	fi
 
 
 -include $(DEPS)
