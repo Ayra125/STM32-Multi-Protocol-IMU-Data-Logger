@@ -106,6 +106,57 @@ static void UART_ReportStatus(const char *operation,
                       (uint16_t)strlen(message),
                       100);
 }
+/* Boot-time flash self-test. Uses sector 1 so the logger's sector 0 is untouched.
+ * Erase, confirm every byte reads 0xFF (so a failed erase cannot pass on stale data),
+ * write a 64-byte pattern, read it back, compare. */
+#define FLASH_SELFTEST_ADDR 0x001000u
+#define FLASH_SELFTEST_LEN  64u
+
+static HAL_StatusTypeDef Flash_SelfTest(void)
+{
+    uint8_t pattern[FLASH_SELFTEST_LEN];
+    uint8_t readback[FLASH_SELFTEST_LEN];
+    char msg[80];
+    HAL_StatusTypeDef status;
+
+    for (uint32_t i = 0; i < FLASH_SELFTEST_LEN; i++) {
+        pattern[i] = (uint8_t)(0xA5u ^ i);
+    }
+
+    status = W25Q128_EraseSector(&hspi1, FLASH_SELFTEST_ADDR);
+    if (status != HAL_OK) { UART_ReportStatus("Self-test erase", status); return status; }
+
+    status = W25Q128_Read(&hspi1, FLASH_SELFTEST_ADDR, readback, FLASH_SELFTEST_LEN);
+    if (status != HAL_OK) { UART_ReportStatus("Self-test read after erase", status); return status; }
+    for (uint32_t i = 0; i < FLASH_SELFTEST_LEN; i++) {
+        if (readback[i] != 0xFF) {
+            snprintf(msg, sizeof(msg), "Self-test: byte %lu not erased (0x%02X)\r\n",
+                     (unsigned long)i, readback[i]);
+            HAL_UART_Transmit(&huart2, (uint8_t *)msg, (uint16_t)strlen(msg), 100);
+            return HAL_ERROR;
+        }
+    }
+
+    status = W25Q128_Write(&hspi1, FLASH_SELFTEST_ADDR, pattern, FLASH_SELFTEST_LEN);
+    if (status != HAL_OK) { UART_ReportStatus("Self-test write", status); return status; }
+
+    status = W25Q128_Read(&hspi1, FLASH_SELFTEST_ADDR, readback, FLASH_SELFTEST_LEN);
+    if (status != HAL_OK) { UART_ReportStatus("Self-test readback", status); return status; }
+    for (uint32_t i = 0; i < FLASH_SELFTEST_LEN; i++) {
+        if (readback[i] != pattern[i]) {
+            snprintf(msg, sizeof(msg), "Self-test: byte %lu wrote 0x%02X read 0x%02X\r\n",
+                     (unsigned long)i, pattern[i], readback[i]);
+            HAL_UART_Transmit(&huart2, (uint8_t *)msg, (uint16_t)strlen(msg), 100);
+            return HAL_ERROR;
+        }
+    }
+
+    {
+        static const char ok[] = "Flash self-test OK: erased to 0xFF, wrote 64 bytes, readback matched\r\n";
+        HAL_UART_Transmit(&huart2, (uint8_t *)ok, (uint16_t)(sizeof(ok) - 1u), 100);
+    }
+    return HAL_OK;
+}
 /* USER CODE END 0 */
 
 /**
@@ -166,6 +217,10 @@ if (initial_erase_status != HAL_OK)
     UART_ReportStatus("Initial Flash Erase", initial_erase_status);
     init_ok = 0;
 }
+if (Flash_SelfTest() != HAL_OK)
+{
+    init_ok = 0;
+}
 if (init_ok)
 {
     HAL_UART_Transmit(&huart2, (uint8_t*)"All peripherals initialized\r\n", strlen("All peripherals initialized\r\n"), 100);
@@ -194,6 +249,7 @@ if (accelStatus == HAL_OK && clear == HAL_OK) {
     HAL_StatusTypeDef WriteStringA = SSD1306_WriteString(&hi2c1,bufferA);
     if(SetCursorA == HAL_OK && WriteStringA == HAL_OK){
       HAL_UART_Transmit(&huart2,(uint8_t*)bufferA,strlen(bufferA),100);
+      HAL_UART_Transmit(&huart2,(uint8_t*)"\r\n",2,100);
     }
   if(SetCursorA != HAL_OK) UART_ReportStatus("OLED Accel Set Cursor", SetCursorA);
   if(WriteStringA != HAL_OK) UART_ReportStatus("OLED Accel Write", WriteStringA);
@@ -204,6 +260,7 @@ if (gyroStatus == HAL_OK && clear == HAL_OK) {
      HAL_StatusTypeDef WriteStringG = SSD1306_WriteString(&hi2c1,bufferG);
      if(SetCursorG == HAL_OK && WriteStringG == HAL_OK){
       HAL_UART_Transmit(&huart2,(uint8_t*)bufferG,strlen(bufferG),100);
+      HAL_UART_Transmit(&huart2,(uint8_t*)"\r\n",2,100);
      }
   if(SetCursorG != HAL_OK) UART_ReportStatus("OLED Gyro Set Cursor", SetCursorG);
   if(WriteStringG != HAL_OK) UART_ReportStatus("OLED Gyro Write", WriteStringG);
