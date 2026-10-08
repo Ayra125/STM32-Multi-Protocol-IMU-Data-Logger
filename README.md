@@ -17,6 +17,14 @@ layout, DRC, and a full manufacturing (Gerber/BOM/CPL) review.
 > pin-map note below). The custom PCB is a reviewed manufacturing release; it has not been fabricated
 > or electrically tested.
 
+<p align="center">
+  <img src="docs/images/bench-setup-2.jpg" alt="NUCLEO-F446RE on a breadboard with the W25Q128 flash breakout, an IMU breakout, and the SSD1306 OLED lit" width="420">
+</p>
+
+*The Nucleo-F446RE bring-up setup: W25Q128 SPI flash breakout on the breadboard, the IMU breakout and the SSD1306
+OLED connected over I²C. This is the Nucleo setup, not the custom PCB. More photos, a short video, and a UART
+log are in [Evidence](#evidence).*
+
 ## Results at a glance
 
 | Result | Evidence | Status |
@@ -231,16 +239,35 @@ The current schematic PDF is a draft/reference export, and a bottom-side board r
 
 ## Evidence
 
-The UART log excerpt below is real output captured on 2026-10-08. The other rows are placeholders for
-material I still need to capture or export, and each will be linked here once the file exists in the
-repository.
+The bench photos, the short video, and the UART log excerpt below are real captures of the Nucleo setup. The
+logic-analyzer row is a placeholder for material I still need to capture, and will be linked here once the file
+exists in the repository.
 
-| Evidence | What it should show | Status |
+| Evidence | What it shows | Status |
 |---|---|---|
-| Bench photo | Nucleo-F446RE wired to the MPU-6050, SSD1306, and W25Q128 breakouts | Placeholder, not added |
-| Short video | OLED values changing as the IMU is moved | Placeholder, not added |
+| Bench photos | Nucleo-F446RE wired to the IMU, SSD1306, and W25Q128 breakouts | Added below |
+| Short video | The running setup with the OLED lit while the sensor board is handled (30 s, no audio) | Added below (recorded 2026-10-08) |
 | UART log excerpt | Real USART2 output from the Nucleo, including the init messages | Added below (captured 2026-10-08) |
 | Logic-analyzer capture | I²C and SPI transactions on the bench setup | Placeholder, not added |
+
+### Bench photos
+
+<p>
+  <img src="docs/images/bench-setup-1.jpg" alt="Bench setup, photo 1" width="320">
+  <img src="docs/images/bench-setup-2.jpg" alt="Bench setup, photo 2" width="320">
+</p>
+
+NUCLEO-F446RE (MB1136) powered over USB, with the W25Q128 SPI flash breakout on the breadboard and the SSD1306
+OLED and IMU breakout connected over I²C. The OLED text is not legible at this size; the values are in the UART
+log below. This is the Nucleo breadboard setup, not the custom PCB.
+
+### Short video
+
+[![Short video of the running setup](docs/images/demo-thumbnail.jpg)](docs/media/demo-2026-10-08.mp4)
+
+[Watch the 30-second clip](docs/media/demo-2026-10-08.mp4) (2.3 MB, no audio). It shows the same setup running
+with the OLED lit while the sensor board is handled. It does not by itself show the sensor values changing; the
+UART log below has the readings.
 
 ### UART log excerpt (2026-10-08)
 
