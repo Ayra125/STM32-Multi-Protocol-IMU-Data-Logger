@@ -1,5 +1,7 @@
 # STM32 Multi-Protocol IMU Data Logger
 
+**Repository:** [github.com/Ayra125/STM32-Multi-Protocol-IMU-Data-Logger](https://github.com/Ayra125/STM32-Multi-Protocol-IMU-Data-Logger)
+
 A custom two-layer STM32F446 PCB and firmware architecture for a multi-protocol IMU data logger —
 designed to sample an IMU over I²C, log to SPI flash, drive an OLED, and stream telemetry through a
 USB-UART bridge. The board was designed from first principles in Altium and taken through schematic,
@@ -12,7 +14,22 @@ layout, DRC, and a full manufacturing (Gerber/BOM/CPL) review.
 > ID, propagates HAL error statuses, safely releases chip-select on failures, and passes permanent
 > mocked fault-path tests. The CubeMX `.ioc` is committed for reproducibility. On a Nucleo-F446RE with
 > breakout modules the MPU-6050, SSD1306 OLED, and W25Q128 flash have been verified live (see the
-> pin-map note below). The custom PCB has not yet been physically validated.
+> pin-map note below). The custom PCB is a reviewed manufacturing release; it has not been fabricated
+> or electrically tested.
+
+## Results at a glance
+
+| Result | Evidence | Status |
+|---|---|---|
+| Firmware cross-build | `make` with the STM32CubeCLT GNU Arm toolchain | Zero warnings |
+| Flash driver tests | `make test`, host-side mocked SPI | 16 cases pass |
+| Flash identification | Full three-byte JEDEC ID check (`EF 40 18`) | Implemented; flash init succeeds on the Nucleo |
+| MPU-6050 readings, SSD1306 output | Nucleo-F446RE with breakout modules | Verified live across repeated resets |
+| W25Q128 erase, write, readback | Nucleo-F446RE with a bare chip | Repeated passes with a changing pattern all matched |
+| Custom PCB | Altium ERC/DRC, Gerber/drill/BOM/CPL review | Reviewed release only, not fabricated or tested |
+| Long-run logging soak, USB power-cycle cold start | none | Not yet performed |
+
+The [Known limits](#known-limits) section lists what these results do not cover.
 
 The point of the project is to demonstrate the electrical-level work a breakout module hides —
 component selection, bus loading, pull-up sizing, decoupling, power, PCB layout, and design-rule
@@ -118,14 +135,14 @@ UART with the exact HAL status (`HAL_ERROR`, `HAL_BUSY`, or `HAL_TIMEOUT`) befor
 **End-to-end data path:** each loop pass reads the MPU-6050 accelerometer and gyroscope over I²C →
 renders both on the SSD1306 OLED → streams the same values as text over UART → appends a 12-byte record
 (six `int16_t` axes) to the W25Q128 flash, with 16-byte alignment (so no page-boundary straddle) and
-automatic sector-erase wraparound → paced at 10 Hz via `HAL_Delay`. Every peripheral call checks its
-HAL status and reports failures over UART.
+automatic sector-erase wraparound → paced by a `HAL_Delay(100)` (nominally 10 Hz; the real loop
+rate was not measured). Every peripheral call checks its HAL status and reports failures over UART.
 
 The firmware cross-compiles cleanly for the STM32F446. Host-side mocked tests exercise the W25Q128
-driver's success and failure behavior without hardware. An earlier firmware revision was flashed to
-a Nucleo-F446RE and confirmed the main loop, USART2 telemetry, and error-reporting paths. The current
-revision still requires physical bring-up to validate live I²C data, OLED rendering, SPI flash
-operation, and electrical timing.
+driver's success and failure behavior without hardware. The current revision was brought up on a
+Nucleo-F446RE with MPU-6050, SSD1306, and W25Q128 breakouts, and live IMU readings, OLED output, and
+flash erase/write/readback worked across repeated resets. Electrical timing has not been measured,
+and the custom PCB has not been brought up.
 
 ## Engineering calculations & trade-offs
 
@@ -199,7 +216,7 @@ Revision 1 set is committed under `hardware/manufacturing/rev1/`.
 | Full three-byte JEDEC verification | **Implemented** (`EF 40 18`) |
 | Mocked SPI behavioral/failure tests | **Passed** — 16 cases |
 | Readable UART HAL error reporting | **Implemented** |
-| Nucleo main-loop/UART/error-path execution | **Confirmed on an earlier firmware revision** |
+| Nucleo main-loop/UART/error-path execution | **Confirmed** (earlier revision first, then the current one) |
 | Current-revision IMU/OLED/flash operation (Nucleo + breakouts) | **Verified live** — IMU readings, OLED display, flash erase/write/readback |
 | Full logging loop soak test and cold-start (USB power-cycle) check | **Not yet performed** |
 | Custom PCB fabrication and bring-up | **Not yet performed** |
@@ -207,10 +224,84 @@ Revision 1 set is committed under `hardware/manufacturing/rev1/`.
 The current firmware uses the internal **16 MHz HSI** clock, which is sufficient for the configured
 100 kHz I²C, 8 Mbit/s SPI, and 115200-baud UART interfaces.
 
-Remaining physical verification includes power-rail and short-circuit checks, SWD bring-up, USB-UART,
-live I²C/SPI transactions, flash write/readback, logic-analyzer captures, measured I²C rise time, and
-power measurements. The MPU-6050 is obsolete and is a candidate for replacement in a future revision.
+Remaining physical verification includes power-rail and short-circuit checks on the custom board, its
+SWD and CH340C USB-UART paths, logic-analyzer captures, measured I²C rise time, power measurements,
+the logging soak, and the cold-start check. The MPU-6050 is obsolete and is a candidate for replacement in a future revision.
 The current schematic PDF is a draft/reference export, and a bottom-side board render is still pending.
+
+## Evidence
+
+The UART log excerpt below is real output captured on 2026-10-08. The other rows are placeholders for
+material I still need to capture or export, and each will be linked here once the file exists in the
+repository.
+
+| Evidence | What it should show | Status |
+|---|---|---|
+| Bench photo | Nucleo-F446RE wired to the MPU-6050, SSD1306, and W25Q128 breakouts | Placeholder, not added |
+| Short video | OLED values changing as the IMU is moved | Placeholder, not added |
+| UART log excerpt | Real USART2 output from the Nucleo, including the init messages | Added below (captured 2026-10-08) |
+| Logic-analyzer capture | I²C and SPI transactions on the bench setup | Placeholder, not added |
+
+### UART log excerpt (2026-10-08)
+
+Captured from the Nucleo's virtual COM port (USART2, 115200 8N1) right after a reset. This is the Nucleo
+breadboard setup (MPU-6050, SSD1306, W25Q128), not the custom PCB. The build is commit `3c982d7`.
+
+```text
+Flash self-test OK: erased to 0xFF, wrote 64 bytes, readback matched
+All peripherals initialized
+MPU6050 Read Accel: Ax:15624 Ay:-276, Az:3736
+MPU6050 Read Gyro: Gx:-281 Gy:245, Gz:-425
+MPU6050 Read Accel: Ax:15388 Ay:16, Az:3064
+MPU6050 Read Gyro: Gx:-652 Gy:-213, Gz:-150
+MPU6050 Read Accel: Ax:15528 Ay:-144, Az:3684
+MPU6050 Read Gyro: Gx:-350 Gy:168, Gz:-387
+```
+
+- Full capture (46 sensor lines over a capture window of about 6 seconds after the reset): [`docs/logs/uart-2026-10-08.txt`](docs/logs/uart-2026-10-08.txt).
+- The self-test runs once at boot. It erases sector 1 (`0x001000`), confirms every byte reads `0xFF`, writes
+  a 64-byte pattern, reads it back, and compares. `All peripherals initialized` prints only if the MPU-6050,
+  SSD1306, and W25Q128 initialized and the initial flash erase and the self-test all passed.
+- The accelerometer and gyro values are raw sensor counts, not converted to g or degrees per second.
+- This excerpt does not show the logger's own flash writes being read back. The main loop reports flash
+  write errors only. The sampling rate is not measured (see Known limits).
+
+## Debugging stories
+
+Four of the faults found during Nucleo bring-up, in short. The symptom, diagnosis, and fix for these
+and the others are in [`docs/nucleo-bringup-troubleshooting.md`](docs/nucleo-bringup-troubleshooting.md).
+
+1. **I²C stuck at `HAL_BUSY`.** All three device inits failed. SWD reads of the I2C1 status registers
+   showed arbitration lost and BUSY while both lines idled high, which ruled out a short. The board
+   photo showed the silkscreen `SCL/D15` and `SDA/D14` are PB8/PB9, not the PB6/PB7 the firmware used.
+   I moved I2C1 and the flash chip-select to match the Nucleo, which is why the firmware pin map now
+   differs from the PCB.
+2. **OLED never answered.** The bus was healthy and the MPU-6050 worked, but the OLED returned error
+   `0x4` (acknowledge failure). A throwaway build scanned addresses 1 to 127 and found the module at
+   `0x3D`, not the `0x3C` the firmware assumed.
+3. **SPI flash returned no ID.** A throwaway build sent the JEDEC command `0x9F` and printed the raw
+   bytes: `00 00 00` with no pull-up, `FF FF FF` with the PA6 (MISO) internal pull-up on. That showed
+   MISO was floating rather than shorted, so the chip was not driving it. Correcting the wiring fixed
+   it, and repeated erase, write, and readback passes then matched.
+4. **I²C BUSY after debugger resets.** One snapshot showed SDA low with SCL high and BUSY set, which
+   fits a slave holding SDA after a mid-transfer reset. It cleared after the wiring settled and three
+   consecutive resets ran clean. A startup bus-recovery routine has not been added.
+
+## Known limits
+
+- **No soak test.** The logging loop has not been run for a long period.
+- **No cold-start test.** A USB power-cycle start has not been checked.
+- **"10 Hz" is nominal.** The loop ends with `HAL_Delay(100)`, but the I²C, OLED, and flash work in each
+  pass adds time, and the actual rate has not been measured.
+- **Logging reuses one flash sector.** Records go into sector 0 (4096 bytes, 16 bytes per record, so 256
+  records). The sector is erased at every boot and again when it fills, so earlier samples are
+  overwritten and nothing is kept across a reset.
+- **No I²C bus recovery at startup.** If a cold start ever sticks on `HAL_BUSY`, the 9-clock recovery
+  routine would be the fix.
+- **Nucleo telemetry used the ST-Link virtual COM port.** The CH340C USB-UART path on the custom
+  board has not been exercised.
+- **The firmware targets the Nucleo pin map,** not the Revision 1 PCB routing (see the pin map above).
+- **The custom PCB has not been fabricated or tested.**
 
 ## Repository structure
 

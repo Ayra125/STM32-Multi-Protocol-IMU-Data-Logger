@@ -1,0 +1,55 @@
+# UART capture, 2026-10-08
+# Board: NUCLEO-F446RE on a breadboard with MPU-6050, SSD1306 OLED and W25Q128 breakouts (not the custom PCB)
+# Port: ST-Link virtual COM port, USART2, 115200 8N1
+# Build: commit 3c982d7
+# Captured right after an SWD reset. Trimmed to start at the first line printed after the reset;
+# earlier output in the capture came from the previously running session and is omitted.
+# Sensor values are raw counts. No other edits to the log text.
+Flash self-test OK: erased to 0xFF, wrote 64 bytes, readback matched
+All peripherals initialized
+MPU6050 Read Accel: Ax:15624 Ay:-276, Az:3736
+MPU6050 Read Gyro: Gx:-281 Gy:245, Gz:-425
+MPU6050 Read Accel: Ax:15388 Ay:16, Az:3064
+MPU6050 Read Gyro: Gx:-652 Gy:-213, Gz:-150
+MPU6050 Read Accel: Ax:15528 Ay:-144, Az:3684
+MPU6050 Read Gyro: Gx:-350 Gy:168, Gz:-387
+MPU6050 Read Accel: Ax:15600 Ay:-216, Az:3624
+MPU6050 Read Gyro: Gx:-394 Gy:103, Gz:-456
+MPU6050 Read Accel: Ax:15624 Ay:-208, Az:3760
+MPU6050 Read Gyro: Gx:-358 Gy:152, Gz:-446
+MPU6050 Read Accel: Ax:15584 Ay:-228, Az:3728
+MPU6050 Read Gyro: Gx:-306 Gy:181, Gz:-382
+MPU6050 Read Accel: Ax:15556 Ay:-112, Az:3756
+MPU6050 Read Gyro: Gx:-318 Gy:221, Gz:-424
+MPU6050 Read Accel: Ax:15580 Ay:-188, Az:3788
+MPU6050 Read Gyro: Gx:-341 Gy:155, Gz:-455
+MPU6050 Read Accel: Ax:15704 Ay:-164, Az:3644
+MPU6050 Read Gyro: Gx:-294 Gy:239, Gz:-431
+MPU6050 Read Accel: Ax:15600 Ay:-248, Az:3520
+MPU6050 Read Gyro: Gx:-293 Gy:193, Gz:-422
+MPU6050 Read Accel: Ax:15636 Ay:-176, Az:3616
+MPU6050 Read Gyro: Gx:-325 Gy:12, Gz:-333
+MPU6050 Read Accel: Ax:15508 Ay:-240, Az:3560
+MPU6050 Read Gyro: Gx:-307 Gy:166, Gz:-414
+MPU6050 Read Accel: Ax:15496 Ay:-176, Az:3808
+MPU6050 Read Gyro: Gx:-287 Gy:185, Gz:-422
+MPU6050 Read Accel: Ax:15516 Ay:-180, Az:3636
+MPU6050 Read Gyro: Gx:-327 Gy:233, Gz:-425
+MPU6050 Read Accel: Ax:15552 Ay:-216, Az:3588
+MPU6050 Read Gyro: Gx:-315 Gy:208, Gz:-403
+MPU6050 Read Accel: Ax:15580 Ay:-244, Az:3676
+MPU6050 Read Gyro: Gx:-278 Gy:214, Gz:-432
+MPU6050 Read Accel: Ax:15520 Ay:-168, Az:3636
+MPU6050 Read Gyro: Gx:-291 Gy:260, Gz:-430
+MPU6050 Read Accel: Ax:15560 Ay:-144, Az:3776
+MPU6050 Read Gyro: Gx:-288 Gy:210, Gz:-446
+MPU6050 Read Accel: Ax:15476 Ay:-220, Az:3940
+MPU6050 Read Gyro: Gx:-346 Gy:731, Gz:-345
+MPU6050 Read Accel: Ax:15696 Ay:-100, Az:3316
+MPU6050 Read Gyro: Gx:-219 Gy:263, Gz:-382
+MPU6050 Read Accel: Ax:15580 Ay:-108, Az:3584
+MPU6050 Read Gyro: Gx:-329 Gy:200, Gz:-418
+MPU6050 Read Accel: Ax:15648 Ay:-188, Az:3564
+MPU6050 Read Gyro: Gx:-314 Gy:198, Gz:-431
+MPU6050 Read Accel: Ax:15612 Ay:-164, Az:3448
+MPU6050 Read Gyro: Gx:-298 Gy:187, Gz:-447
