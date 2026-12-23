@@ -352,7 +352,8 @@ docs/
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). Covers the authored firmware drivers and hardware design.
+Original software is covered by [MIT + NO CLAUDE (MITNC-1.0)](LICENSE).
+The original hardware design remains under the [MIT license](hardware/LICENSE).
 STM32 HAL/CMSIS retain their original STMicroelectronics licenses.
 
 Detailed development history is maintained in [`DEVLOG.md`](DEVLOG.md).
